@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "agent-scheduler": {
+      "command": "{python}",
+      "args": ["-m", "simple_harness.scheduler_mcp"]
+    },
+    "filesystem": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "${PROJECT_ROOT}/workspace"
+      ]
+    },
+    "time": {
+      "command": "uvx",
+      "args": ["mcp-server-time"]
+    },
+    "fetch": {
+      "command": "uvx",
+      "args": ["mcp-server-fetch"]
+    }
+  }
+}
