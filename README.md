@@ -16,7 +16,7 @@ The project demonstrates a few core pieces working together:
 
 - Python 3.14 or newer
 - [uv](https://docs.astral.sh/uv/)
-- A running OpenAI-compatible inference endpoint (the default is Magnitude on `127.0.0.1:10100`)
+- An OpenAI-compatible inference endpoint (local Magnitude is the default; a hosted OpenAI API can also be used)
 - Node.js and npm for the example filesystem MCP server
 - `uvx` for the example time and fetch MCP servers
 
@@ -43,13 +43,31 @@ The same options can be set with `MAGNITUDE_BASE_URL` and `MAGNITUDE_MODEL`.
 `MAGNITUDE_API_KEY` is optional and defaults to `local`, which works with many
 local inference servers that require a non-empty compatibility value.
 
+## Use the OpenAI API
+
+Copy `.env.example` to `.env`, uncomment the three OpenAI settings, and enter
+your API key and a model available to your OpenAI project:
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env and set OPENAI_API_KEY and OPENAI_MODEL
+uv run --env-file .env simple-harness
+```
+
+`OPENAI_BASE_URL` defaults to `https://api.openai.com/v1` when an OpenAI key is
+set without another endpoint. You can also set it explicitly in `.env`, or pass
+`--base-url` and `--model` on the command line. The key stays in the ignored
+`.env` file and is passed to the OpenAI client through the environment. If both
+local Magnitude settings and OpenAI settings are present, explicitly pass the
+endpoint you want with `--base-url`.
+
 ## How it works
 
 ```text
 User input
     |
     v
-Magnitude chat completion <---- tool results
+Configured chat completion <---- tool results
     |                              ^
     | function calls               |
     v                              |
@@ -135,6 +153,7 @@ only to `workspace/`; review any additional roots before adding them.
 .
 ├── .agent/
 │   └── settings.example.json
+├── .env.example
 ├── src/
 │   └── simple_harness/
 │       ├── agent.py
