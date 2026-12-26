@@ -18,6 +18,7 @@ from openai import APIConnectionError, APIStatusError, OpenAI, OpenAIError
 
 
 DEFAULT_BASE_URL = "http://127.0.0.1:10100/inference/v1"
+DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_MODEL = (
     "hf:AtomicChat/NVIDIA-Nemotron-3.5-Bolt-E4B-Uncensored-GGUF/"
     "NVIDIA-Nemotron-3.5-Bolt-E4B-Uncensored-AD-Q6_K/"
@@ -551,7 +552,12 @@ async def run_session(client: OpenAI, args: argparse.Namespace) -> int:
 
 
 async def run_agent(args: argparse.Namespace) -> int:
-    client = OpenAI(base_url=args.base_url, api_key=os.getenv("MAGNITUDE_API_KEY", "local"))
+    api_key = (
+        os.getenv("OPENAI_API_KEY")
+        if args.openai_mode
+        else os.getenv("MAGNITUDE_API_KEY") or os.getenv("OPENAI_API_KEY") or "local"
+    )
+    client = OpenAI(base_url=args.base_url, api_key=api_key)
     try:
         return await run_session(client, args)
     finally:
@@ -562,15 +568,50 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run a Magnitude agent with MCP tools and persistent memory.")
     parser.add_argument(
         "--base-url",
-        default=os.getenv("MAGNITUDE_BASE_URL", DEFAULT_BASE_URL),
-        help="OpenAI-compatible API base URL (default: Magnitude on localhost:10100)",
+        help="OpenAI-compatible API base URL (default: configured endpoint or local Magnitude)",
     )
     parser.add_argument(
         "--model",
-        default=os.getenv("MAGNITUDE_MODEL", DEFAULT_MODEL),
-        help="Model identifier served by Magnitude",
+        help="Model identifier served by the configured endpoint",
     )
     args = parser.parse_args()
+
+    magnitude_base_url = os.getenv("MAGNITUDE_BASE_URL")
+    openai_base_url = os.getenv("OPENAI_BASE_URL")
+    openai_api_key = os.getenv("OPENAI_API_KEY")
+    magnitude_api_key = os.getenv("MAGNITUDE_API_KEY")
+    explicit_base_url = args.base_url is not None
+
+    if not explicit_base_url:
+        if openai_base_url:
+            args.base_url = openai_base_url
+        elif magnitude_base_url:
+            args.base_url = magnitude_base_url
+        elif openai_api_key and not magnitude_api_key:
+            args.base_url = DEFAULT_OPENAI_BASE_URL
+        else:
+            args.base_url = DEFAULT_BASE_URL
+
+    args.openai_mode = bool(
+        args.base_url.rstrip("/").casefold() == DEFAULT_OPENAI_BASE_URL
+        or (not explicit_base_url and openai_base_url)
+        or (
+            openai_api_key
+            and not magnitude_api_key
+            and not magnitude_base_url
+            and args.base_url.rstrip("/").casefold() != DEFAULT_BASE_URL
+        )
+    )
+    if args.openai_mode and not openai_api_key:
+        parser.error("Set OPENAI_API_KEY to use the OpenAI API endpoint.")
+
+    if args.openai_mode:
+        args.model = args.model or os.getenv("OPENAI_MODEL")
+        if not args.model:
+            parser.error("Set OPENAI_MODEL or provide --model when using the OpenAI API.")
+    else:
+        args.model = args.model or os.getenv("MAGNITUDE_MODEL") or DEFAULT_MODEL
+
     return anyio.run(run_agent, args)
 
 
